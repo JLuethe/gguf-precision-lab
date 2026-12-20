@@ -4,6 +4,10 @@ How much space would a model take if you changed the precision of its routed exp
 
 I built it after [quantizing Nemotron Cascade 3 on a Snapdragon laptop](https://github.com/JLuethe/nemotron-cascade-3-snapdragon). My first Q4_K_M file averaged 6.21 bits per weight. I wanted to see why and try different layouts before converting a model again.
 
+[![Whiteboard showing GGUF Precision Lab inspecting Nemotron Cascade 3. A 1,856-weight row leaves 64 weights over in blocks of 256 and fits 58 blocks of 32. The Q4_0 expert and Q8_0 shared layout is estimated at 17.60 GiB.](docs/gguf-precision-lab.png)](docs/gguf-precision-lab.png)
+
+[Open the full-size whiteboard](docs/gguf-precision-lab.png) · [Read the Cascade 3 example](#what-happened-with-cascade-3)
+
 ## Try it
 
 Python 3.10 or newer. Run directly from the checkout.
