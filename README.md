@@ -110,3 +110,11 @@ Tests use synthetic headers, simulated HTTP responses and [the 401 Cascade tenso
 See the [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [llama.cpp block sizes](https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/gguf-py/gguf/constants.py), [Safetensors metadata parsing](https://huggingface.co/docs/safetensors/metadata_parsing).
 
 [MIT license](LICENSE)
+
+## Screen a local GGUF for HexEngine v0.2
+
+Run `python -m gguf_lab.hexengine model.gguf` to inspect a tensor directory without mapping model payloads. The JSON report groups bytes by tensor names, checks row widths and file bounds, and flags unverified architectures or matrix encodings. A split file is reported as one shard. The full model planner checks the entire shard set and rejects repeated tensor names.
+
+For dense candidates, Q8_0 KV estimates count one copy of keys and values across layers at each context. A full read of those bytes per step assumes perfect reuse among query heads. Scratch storage, extra copies, padding and runtime workspaces are separate costs. Passing these checks does not prove the runtime can execute a model.
+
+On the A16, predicted 4096-token payloads of 68 MiB for Llama 3.2 1B and 59.5 MiB for Qwen2.5 1.5B matched the HexEngine allocation logs. The 306 MiB Qwen3 8B estimate still needs hardware confirmation.

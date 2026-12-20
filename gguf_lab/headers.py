@@ -43,7 +43,7 @@ def check(ok, message):
         raise ValueError(message)
 
 
-def gguf(f, size):
+def gguf(f, size, *, directory=None):
     limit = min(size, MAX_HEADER)
 
     def read(n):
@@ -107,12 +107,16 @@ def gguf(f, size):
         shape = tuple(number() for _ in range(rank))
         check(all(shape), "Empty GGUF dimension")
         code, offset = number(4), number()
+        if directory is not None:
+            directory.append(offset)
         last = max(last, offset)
         dtype = TYPES[code] if code < len(TYPES) else "-"
         tensors.append(Tensor(name, shape, dtype if dtype != "-" else f"GGML_{code}"))
     align = meta.get("general.alignment", 32)
     check(align > 0 and (align & (align - 1)) == 0, "Invalid GGUF alignment")
     start = (f.tell() + align - 1) // align * align
+    if directory is not None:
+        directory[:] = [start + offset for offset in directory]
     check(start + last < size, "GGUF tensor offset outside file")
     return tensors, meta
 
@@ -256,6 +260,7 @@ def local_gguf(path):
         rows.extend(tensors)
         check(len(rows) <= expected, "Too many tensors across shards")
     check(len(rows) == expected, "Missing tensors across GGUF shards")
+    check(len({t.name for t in rows}) == expected, "Duplicate tensor across GGUF shards")
     return rows, total, combined
 
 

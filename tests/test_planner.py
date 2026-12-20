@@ -66,6 +66,19 @@ class SplitTests(unittest.TestCase):
             self.assertEqual(len(ts), 2)
             self.assertEqual(meta["split.count"], 2)
 
+    def test_duplicate_and_swapped_shards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp) / "test-00001-of-00002.gguf"
+            b = Path(tmp) / "test-00002-of-00002.gguf"
+            a.write_bytes(shard(1))
+            b.write_bytes(shard(0))
+            with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                local(a)
+            a.write_bytes(shard(0))
+            b.write_bytes(shard(1).replace(b"blk.1.", b"blk.0."))
+            with self.assertRaisesRegex(ValueError, "Duplicate tensor"):
+                local(b)
+
     def test_ple_and_indexer(self):
         ts, size, meta = cascade_shapes()
         extra = [
