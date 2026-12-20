@@ -1,0 +1,77 @@
+# GGUF Precision Lab
+
+How much space would a model take if you changed the precision of its routed experts? This Python CLI reads tensor headers, checks which row widths fit common quantization blocks and estimates file sizes. It runs without a GPU, an inference engine or third-party runtime packages.
+
+I built it after [quantizing Nemotron Cascade 3 on a Snapdragon laptop](https://github.com/JLuethe/nemotron-cascade-3-snapdragon). My first Q4_K_M file averaged 6.21 bits per weight. I wanted to see why and try different layouts before converting a model again.
+
+## Try it
+
+Python 3.10 or newer. Run directly from the checkout.
+
+```bash
+git clone https://github.com/JLuethe/gguf-precision-lab.git
+cd gguf-precision-lab
+python3 -m gguf_lab analyze hf://nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+```
+
+The `hf://` form reads a public Safetensors checkpoint. It resolves the requested revision to a commit and uses two byte ranges per shard for the length and JSON header. It refuses a full-file response if the host ignores the range. Model weights are never needed. Use `--revision` to select a branch, tag or commit.
+
+For local files, use a GGUF, a single Safetensors file, a Safetensors index or a checkpoint directory. Local inspection works offline.
+
+```bash
+python3 -m gguf_lab analyze ./model.gguf
+python3 -m gguf_lab analyze ./model.safetensors.index.json --json > report.json
+```
+
+To install the shorter command in a Python environment, run `python3 -m pip install .` and then `gguf-lab analyze ./model.gguf`.
+
+## What happened with Cascade 3?
+
+The [original GGUF report](examples/cascade-q4km.json) shows 35 Q5_0 and 11 Q8_0 routed expert tensors. Together they hold 93.02% of the stored parameters. Each mixture-of-experts layer selects six of 128 experts per token, but all 128 need space in the file.
+
+| Row width | Blocks of 32 | Blocks of 256 |
+|---:|---:|---:|
+| 1,856 | 58 | 7 with 64 left |
+| 2,688 | 84 | 10 with 128 left |
+| 3,712 | 116 | 14 with 128 left |
+
+Q4_K_M uses multiple formats by design. In this conversion, the 256-weight blocks used by Q4_K and Q6_K also failed to fit several important rows. The [conversion log findings](https://github.com/JLuethe/nemotron-cascade-3-snapdragon#why-the-first-gguf-was-larger-than-expected) explain why llama.cpp used other formats for those tensors.
+
+I kept shared projections at Q8_0 and used Q4_0 for routed experts. Both formats use blocks of 32.
+
+| Input or measurement | Size |
+|---|---:|
+| Original Q4_K_M file | 22.83 GiB |
+| Mixed estimate from NVIDIA Safetensors headers | 17.58 GiB |
+| Mixed estimate from original GGUF header | 17.60 GiB |
+| [Finished mixed GGUF](examples/cascade-mixed.json) | 17.60 GiB |
+
+The source estimate used [NVIDIA revision 69f8b67](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/tree/69f8b672dd1512d2c3025183798d2276ef400c52). The two GGUF reports come from [the published community conversions](https://huggingface.co/Jpluethe/Nemotron-Labs-Cascade-3-30B-A3B-GGUF). These example reports contain metadata only.
+
+[Dino Vitale's follow-up](https://github.com/randomchaos7800-hub/inference-research/tree/master/gtx1080ti-nvdriver/cascade3-quant-v2-20261219) explored IQ4_NL for the experts. IQ4_NL and Q4_0 both store 32 weights in 18 bytes. The same storage estimate can correspond to different numerical fidelity and speed.
+
+## How to read the estimates
+
+- **File bits per weight** is eight times file bytes divided by the number of tensor elements. It includes headers, scales and padding. For indexed Safetensors the file sizes are summed across shards.
+- **Block compatibility** checks the innermost dimension of recognized weight matrices. GGUF lists this dimension first and Safetensors lists it last. A remainder means a direct assignment of that format cannot fit every row.
+- **Others unchanged** replaces only the recognized routed matrices. If no routed experts are recognized, the tool models all recognized matrices instead. A uniform Q4_K estimate is different from llama.cpp's Q4_K_M preset.
+- **With shared Q8_0** also estimates Q8_0 for other eligible matrix weights, excluding common router, normalization and convolution names. A dash means that scenario was unavailable. Original file overhead and other tensor bytes stay fixed in both estimates.
+- Tensor names are heuristics. The tool recognizes common GGUF `ffn_*_exps` and Hugging Face `experts.<id>.*_proj` or stacked expert names. Check the reported expert share against your model. Conversion can rename, reshape, combine or duplicate tensors and change metadata or padding. Packed checkpoints such as GPTQ and AWQ need their own layout handling.
+
+## Scope
+
+The first version supports little-endian GGUF v2/v3, local Safetensors and public Hub checkpoints with standard filenames. Pass an index for a complete sharded Safetensors model. A single shard reports only that shard. Split GGUF, gated downloads and custom checkpoint layouts are outside this version. The parser limits each header to 128 MiB and Hub metadata responses to 16 MiB.
+
+This tool does not convert weights, run model code, check numerical correctness or predict runtime RAM, speed or quality. It reads headers and file sizes, so it cannot verify model payload integrity.
+
+## Development
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Tests use small synthetic headers, simulated HTTP responses and the two example reports. No model download is required.
+
+See the [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [llama.cpp block sizes](https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/gguf-py/gguf/constants.py), [Safetensors metadata parsing](https://huggingface.co/docs/safetensors/metadata_parsing).
+
+[MIT license](LICENSE)

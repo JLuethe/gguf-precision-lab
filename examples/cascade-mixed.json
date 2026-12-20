@@ -1,0 +1,103 @@
+{
+  "metadata": {
+    "general.architecture": "nemotron_h_moe",
+    "nemotron_h_moe.block_count": 52,
+    "nemotron_h_moe.expert_count": 128,
+    "nemotron_h_moe.expert_used_count": 6
+  },
+  "file_bytes": 18898091424,
+  "parameters": 31577940288,
+  "file_bits_per_weight": 4.787669177063205,
+  "tensor_count": 401,
+  "formats": {
+    "F32": 237,
+    "Q4_0": 46,
+    "Q8_0": 118
+  },
+  "expert_weights": 29374808064,
+  "expert_share": 0.9302319212745735,
+  "expert_formats": {
+    "Q4_0": 46
+  },
+  "widths": [
+    {
+      "width": 4,
+      "matrices": 23,
+      "experts": 0,
+      "remainder_32": 4,
+      "remainder_256": 4
+    },
+    {
+      "width": 512,
+      "matrices": 23,
+      "experts": 0,
+      "remainder_32": 0,
+      "remainder_256": 0
+    },
+    {
+      "width": 1856,
+      "matrices": 23,
+      "experts": 23,
+      "remainder_32": 0,
+      "remainder_256": 64
+    },
+    {
+      "width": 2688,
+      "matrices": 112,
+      "experts": 23,
+      "remainder_32": 0,
+      "remainder_256": 128
+    },
+    {
+      "width": 3712,
+      "matrices": 23,
+      "experts": 0,
+      "remainder_32": 0,
+      "remainder_256": 128
+    },
+    {
+      "width": 4096,
+      "matrices": 29,
+      "experts": 0,
+      "remainder_32": 0,
+      "remainder_256": 0
+    }
+  ],
+  "estimates": {
+    "Q4_0": {
+      "incompatible_widths": [],
+      "bytes": 18898091424,
+      "with_shared_q8_bytes": 18898091424
+    },
+    "IQ4_NL": {
+      "incompatible_widths": [],
+      "bytes": 18898091424,
+      "with_shared_q8_bytes": 18898091424
+    },
+    "Q5_0": {
+      "incompatible_widths": [],
+      "bytes": 22569942432,
+      "with_shared_q8_bytes": 22569942432
+    },
+    "Q8_0": {
+      "incompatible_widths": [],
+      "bytes": 33585495456,
+      "with_shared_q8_bytes": 33585495456
+    },
+    "Q4_K": {
+      "incompatible_widths": [
+        1856,
+        2688
+      ],
+      "bytes": null
+    },
+    "Q6_K": {
+      "incompatible_widths": [
+        1856,
+        2688
+      ],
+      "bytes": null
+    }
+  },
+  "scope": "routed experts"
+}
