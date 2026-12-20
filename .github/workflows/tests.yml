@@ -14,4 +14,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
-      - run: python -m pip install . && gguf-lab --help
+      - run: python -m pip install . && gguf-lab --help && gguf-lab recommend --help

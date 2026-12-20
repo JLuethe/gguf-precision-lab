@@ -1,0 +1,140 @@
+{
+  "status": "recommended",
+  "architecture": "nemotron_h_moe",
+  "model_kind": "moe",
+  "input_bytes": 24515129760,
+  "parameters": 31577940288,
+  "source_revision": null,
+  "expert_share": 0.9302319212745735,
+  "source_parts": 1,
+  "target": "routed experts",
+  "hardware": "snapdragon",
+  "priority": "balanced",
+  "memory": {
+    "pool": "RAM",
+    "source": "manual",
+    "available_bytes": 34359738368,
+    "reserve_bytes": 5153960756,
+    "context": 8192,
+    "attention_layers": 6,
+    "kv_bytes": 50331648,
+    "kv_method": "FP16 from paired K/V projection shapes",
+    "weight_copies": 1,
+    "weight_budget_bytes": 29155445964
+  },
+  "recommendation": {
+    "format": "Q4_0",
+    "shared_format": "Q8_0",
+    "weight_bytes": 18898091424,
+    "planned_bytes": 24102383828,
+    "remaining_bytes": 10257354540,
+    "eligible": true,
+    "reason": null
+  },
+  "file_breakdown": [
+    {
+      "group": "routed experts",
+      "format": "Q4_0",
+      "input_bytes": 22829334528,
+      "proposed_bytes": 16523329536
+    },
+    {
+      "group": "shared projections",
+      "format": "Q8_0",
+      "input_bytes": 1642443264,
+      "proposed_bytes": 2331409920
+    },
+    {
+      "group": "unchanged tensors and overhead",
+      "format": null,
+      "input_bytes": 43351968,
+      "proposed_bytes": 43351968
+    }
+  ],
+  "candidates": [
+    {
+      "format": "Q4_0",
+      "shared_format": "Q8_0",
+      "weight_bytes": 18898091424,
+      "planned_bytes": 24102383828,
+      "remaining_bytes": 10257354540,
+      "eligible": true,
+      "reason": null
+    },
+    {
+      "format": "Q4_K",
+      "shared_format": "Q8_0",
+      "weight_bytes": null,
+      "planned_bytes": null,
+      "remaining_bytes": null,
+      "eligible": false,
+      "reason": "Block 256 does not fit row widths 1856, 2688"
+    },
+    {
+      "format": "IQ4_NL",
+      "shared_format": "Q8_0",
+      "weight_bytes": 18898091424,
+      "planned_bytes": 24102383828,
+      "remaining_bytes": 10257354540,
+      "eligible": true,
+      "reason": null
+    },
+    {
+      "format": "Q5_0",
+      "shared_format": "Q8_0",
+      "weight_bytes": 22569942432,
+      "planned_bytes": 27774234836,
+      "remaining_bytes": 6585503532,
+      "eligible": true,
+      "reason": null
+    },
+    {
+      "format": "Q6_K",
+      "shared_format": "Q8_0",
+      "weight_bytes": null,
+      "planned_bytes": null,
+      "remaining_bytes": null,
+      "eligible": false,
+      "reason": "Block 256 does not fit row widths 1856, 2688"
+    },
+    {
+      "format": "Q8_0",
+      "shared_format": "Q8_0",
+      "weight_bytes": 33585495456,
+      "planned_bytes": 38789787860,
+      "remaining_bytes": -4430049492,
+      "eligible": false,
+      "reason": "Over budget by 4.126 GiB"
+    },
+    {
+      "format": "Q4_0",
+      "shared_format": "Q5_0",
+      "weight_bytes": 18075240864,
+      "planned_bytes": 23279533268,
+      "remaining_bytes": 11080205100,
+      "eligible": true,
+      "reason": null
+    },
+    {
+      "format": "Q4_0",
+      "shared_format": "Q4_0",
+      "weight_bytes": 17800957344,
+      "planned_bytes": 23005249748,
+      "remaining_bytes": 11354488620,
+      "eligible": true,
+      "reason": null
+    }
+  ],
+  "reasons": [
+    "Routed experts hold 93.02% of weights. All experts must be stored, including inactive ones.",
+    "Use Q8_0 on shared projections and keep small tensors unchanged.",
+    "On ARM CPUs the balanced policy starts with Q4_0 to keep routed experts compact.",
+    "Q4_0 uses 32-weight blocks that fit every target row.",
+    "IQ4_NL uses the same space. Compare quality and speed on your backend."
+  ],
+  "warnings": [
+    "Hybrid model. Include recurrent state in the runtime reserve.",
+    "One weight copy assumed. Use --no-repack in llama.cpp or recheck with --repack.",
+    "For a new layout, convert from the original high-precision weights."
+  ]
+}

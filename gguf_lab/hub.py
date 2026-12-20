@@ -1,10 +1,11 @@
 """Read public Hugging Face Safetensors headers using bounded HTTP ranges."""
+
 import json
+import re
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-import re
 
-from .headers import MAX_HEADER, check, read_shards, safe_header
+from .headers import MAX_HEADER, check, config_meta, read_shards, safe_header
 
 HUB = "https://huggingface.co"
 
@@ -21,14 +22,17 @@ def byte_range(url, start, end):
     with urlopen(request, timeout=30) as response:
         span = response.headers.get("Content-Range", "")
         match = re.fullmatch(rf"bytes {start}-{end}/(\d+)", span)
-        check(response.status == 206 and match, "Server did not honor byte range, refusing full download")
+        check(
+            response.status == 206 and match,
+            "Server did not honor byte range, refusing full download",
+        )
         size = int(match[1])
         data = response.read(end - start + 1)
         check(len(data) == end - start + 1, "Incomplete range")
         return data, size
 
 
-def remote(repo, revision="main"):
+def remote(repo, revision="main", *, config=False):
     check(re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and ".." not in repo, "Use hf://owner/model")
     info = metadata(f"{HUB}/api/models/{repo}/revision/{quote(revision, safe='')}")
     commit = info["sha"]
@@ -36,9 +40,10 @@ def remote(repo, revision="main"):
     prefix = f"{HUB}/{repo}/resolve/{commit}/"
     names = {s["rfilename"] for s in info["siblings"]}
     meta = {"revision": commit}
-    config = info.get("config") or {}
-    if config.get("model_type"):
-        meta["general.architecture"] = config["model_type"]
+    if config and "config.json" in names:
+        meta.update(config_meta(metadata(prefix + "config.json")))
+    elif (info.get("config") or {}).get("model_type"):
+        meta["general.architecture"] = info["config"]["model_type"]
 
     def read_one(name):
         url = prefix + quote(name, safe="")
@@ -51,7 +56,9 @@ def remote(repo, revision="main"):
 
     index = "model.safetensors.index.json"
     if index in names:
-        tensors, size = read_shards(metadata(prefix + index), read_one)
+        listing = metadata(prefix + index)
+        tensors, size = read_shards(listing, read_one)
+        meta["source.parts"] = len(set(listing["weight_map"].values()))
     else:
         check("model.safetensors" in names, "No standard Safetensors checkpoint at this revision")
         tensors, size = read_one("model.safetensors")

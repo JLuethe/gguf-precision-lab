@@ -2,8 +2,13 @@
   "metadata": {
     "general.architecture": "nemotron_h_moe",
     "nemotron_h_moe.block_count": 52,
+    "nemotron_h_moe.context_length": 1048576,
+    "nemotron_h_moe.embedding_length": 2688,
+    "nemotron_h_moe.attention.head_count": 32,
     "nemotron_h_moe.expert_count": 128,
-    "nemotron_h_moe.expert_used_count": 6
+    "nemotron_h_moe.expert_used_count": 6,
+    "nemotron_h_moe.attention.key_length": 128,
+    "nemotron_h_moe.attention.value_length": 128
   },
   "file_bytes": 18898091424,
   "parameters": 31577940288,

@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gguf-precision-lab"
-version = "0.1.0"
-description = "Explore weight formats and row alignment from GGUF and Safetensors headers"
+version = "0.2.0"
+description = "Inspect GGUF and Safetensors headers and plan quantization for a device and memory budget"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 
 [project.scripts]

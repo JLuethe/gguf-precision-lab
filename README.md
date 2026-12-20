@@ -1,6 +1,6 @@
 # GGUF Precision Lab
 
-How much space would a model take if you changed the precision of its routed experts? This Python CLI reads tensor headers, checks which row widths fit common quantization blocks and estimates file sizes. It runs without a GPU, an inference engine or third-party runtime packages.
+Which quantization layout could fit your machine? This Python CLI inspects tensor headers, checks row widths and recommends a starting layout for the model, hardware and available memory. It runs without a GPU, an inference engine or third-party runtime packages.
 
 I built it after [quantizing Nemotron Cascade 3 on a Snapdragon laptop](https://github.com/JLuethe/nemotron-cascade-3-snapdragon). My first Q4_K_M file averaged 6.21 bits per weight. I wanted to see why and try different layouts before converting a model again.
 
@@ -28,6 +28,32 @@ python3 -m gguf_lab analyze ./model.safetensors.index.json --json > report.json
 ```
 
 To install the shorter command in a Python environment, run `python3 -m pip install .` and then `gguf-lab analyze ./model.gguf`.
+
+## Get a recommendation
+
+```bash
+# Use the local CPU and currently available RAM
+python3 -m gguf_lab recommend ./model.gguf
+
+# Try a specific machine using only public model metadata
+python3 -m gguf_lab recommend hf://nvidia/Nemotron-Labs-Cascade-3-30B-A3B \
+  --hardware snapdragon --memory-gib 32 --context 8192
+```
+
+With 32 GiB available, both the source checkpoint and the original Cascade GGUF suggest **Q4_0 routed experts and Q8_0 shared projections**. Here is the breakdown from the GGUF.
+
+| File contents | Original Q4_K_M | Proposed |
+|---|---:|---:|
+| Routed experts | 21.26 GiB | 15.39 GiB |
+| Shared projections | 1.53 GiB | 2.17 GiB |
+| Unchanged tensors and overhead | 0.04 GiB | 0.04 GiB |
+| **Total** | **22.83 GiB** | **17.60 GiB** |
+
+The planner also budgets 48 MiB for the FP16 cache and 4.80 GiB for runtime headroom. This assumes CPU repacking is off. Use `--repack` to plan for an extra copy. Build a new layout from the original high-precision weights.
+
+The default detects the host CPU without touching a GPU driver. You can specify a different CPU, shared-memory accelerator, or dedicated GPU. For a single NVIDIA GPU, for example, use `--hardware cuda --vram-gib 24` if it has 24 GiB available. The report shows rejected formats, alternatives and a clear no-fit result.
+
+[How recommendations work](docs/recommend.md) · [Example JSON report](examples/cascade-plan-32gib.json)
 
 ## What happened with Cascade 3?
 
@@ -58,15 +84,15 @@ The source estimate used [NVIDIA revision 69f8b67](https://huggingface.co/nvidia
 
 - **File bits per weight** is eight times file bytes divided by the number of tensor elements. It includes headers, scales and padding. For indexed Safetensors the file sizes are summed across shards.
 - **Block compatibility** checks the innermost dimension of recognized weight matrices. GGUF lists this dimension first and Safetensors lists it last. A remainder means a direct assignment of that format cannot fit every row.
-- **Others unchanged** replaces only the recognized routed matrices. If no routed experts are recognized, the tool models all recognized matrices instead. A uniform Q4_K estimate is different from llama.cpp's Q4_K_M preset.
+- **Others unchanged** replaces only the recognized routed matrices. If no routed experts are recognized, the tool models eligible dense projections instead. A uniform Q4_K estimate is different from llama.cpp's Q4_K_M preset.
 - **With shared Q8_0** also estimates Q8_0 for other eligible matrix weights, excluding common router, normalization and convolution names. A dash means that scenario was unavailable. Original file overhead and other tensor bytes stay fixed in both estimates.
 - Tensor names are heuristics. The tool recognizes common GGUF `ffn_*_exps` and Hugging Face `experts.<id>.*_proj` or stacked expert names. Check the reported expert share against your model. Conversion can rename, reshape, combine or duplicate tensors and change metadata or padding. Packed checkpoints such as GPTQ and AWQ need their own layout handling.
 
 ## Scope
 
-The first version supports little-endian GGUF v2/v3, local Safetensors and public Hub checkpoints with standard filenames. Pass an index for a complete sharded Safetensors model. A single shard reports only that shard. Split GGUF, gated downloads and custom checkpoint layouts are outside this version. The parser limits each header to 128 MiB and Hub metadata responses to 16 MiB.
+Supports little-endian GGUF v2/v3, including numbered local splits, local Safetensors and public Hub checkpoints with standard filenames. For split GGUF, point to any numbered shard with all siblings present. For sharded Safetensors, pass the index. Gated downloads and custom checkpoint layouts are outside this version. The parser limits each header to 128 MiB and Hub metadata responses to 16 MiB.
 
-This tool does not convert weights, run model code, check numerical correctness or predict runtime RAM, speed or quality. It reads headers and file sizes, so it cannot verify model payload integrity.
+Memory budgets are estimates. This tool does not convert weights, execute model code, check numerical correctness or measure runtime RAM, speed or quality. It reads headers and file sizes, so it cannot verify model payload integrity.
 
 ## Development
 
@@ -74,7 +100,7 @@ This tool does not convert weights, run model code, check numerical correctness 
 python3 -m unittest discover -s tests -v
 ```
 
-Tests use small synthetic headers, simulated HTTP responses and the two example reports. No model download is required.
+Tests use synthetic headers, simulated HTTP responses and [the 401 Cascade tensor shapes grouped by name, format and layer](tests/data/cascade-q4km.json). They reproduce the 32 GiB recommendation and check its size against the finished mixed file. No model download is required.
 
 See the [GGUF specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [llama.cpp block sizes](https://github.com/ggml-org/llama.cpp/blob/59b716523f1ba73be12a9f0f51eb4c072b7fa523/gguf-py/gguf/constants.py), [Safetensors metadata parsing](https://huggingface.co/docs/safetensors/metadata_parsing).
 
