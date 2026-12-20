@@ -32,7 +32,9 @@ def cache_info(tensors, meta):
         if t.name.endswith(("attn_qkv.weight", ".qkv_proj.weight", "query_key_value.weight")):
             fused = True
         m = KV_NAME.match(t.name)
-        if m and len(t.shape) == 2:
+        # GGUF exporters can retain trailing unit axes on a matrix.
+        # Preserve the row and output dimensions, including width one.
+        if m and len(t.shape) >= 2 and all(axis == 1 for axis in t.shape[2:]):
             parts[m[2] or m[3]][m[1]] = t.shape[1]
     keys, values = parts["k"], parts["v"]
     hybrid = any(

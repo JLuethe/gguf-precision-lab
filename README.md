@@ -49,7 +49,12 @@ With 32 GiB available, both the source checkpoint and the original Cascade GGUF 
 | Unchanged tensors and overhead | 0.04 GiB | 0.04 GiB |
 | **Total** | **22.83 GiB** | **17.60 GiB** |
 
-The planner also budgets 48 MiB for the FP16 cache and 4.80 GiB for runtime headroom. This assumes CPU repacking is off. Use `--repack` to plan for an extra copy. Build a new layout from the original high-precision weights.
+Cascade 3 has six attention layers. The planner counts paired key and value
+projections even when a GGUF writer pads a matrix with trailing dimensions
+of size one. At FP16 this gives 6,144 bytes per token, or 48, 96 and 192 MiB
+at 8K, 16K and 32K tokens. Recurrent state still needs separate headroom.
+
+The 32 GiB example reserves 4.80 GiB for runtime headroom in addition to the cache. This assumes CPU repacking is off. Use `--repack` to plan for an extra copy. Build a new layout from the original high-precision weights.
 
 The default detects the host CPU without touching a GPU driver. You can specify a different CPU, shared-memory accelerator, or dedicated GPU. For a single NVIDIA GPU, for example, use `--hardware cuda --vram-gib 24` if it has 24 GiB available. The report shows rejected formats, alternatives and a clear no-fit result.
 

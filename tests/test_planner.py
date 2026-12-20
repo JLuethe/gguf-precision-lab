@@ -169,6 +169,17 @@ class MemoryTests(unittest.TestCase):
                 else:
                     self.assertEqual((pick["format"], pick["shared_format"]), ("Q4_0", shared))
 
+    def test_hybrid_cache_with_padded_projections(self):
+        ts, _, meta = cascade_shapes()
+        for axes in ((1,), (1, 1)):
+            padded = [
+                Tensor(t.name, t.shape + axes, t.dtype) if ".attn_" in t.name else t
+                for t in ts
+            ]
+            self.assertEqual(cache_info(padded, meta), cache_info(ts, meta))
+        bad = [Tensor(t.name, t.shape + (1, 2), t.dtype) for t in ts]
+        self.assertIsNone(cache_info(bad, meta)[0])
+
     def test_hybrid_attention(self):
         ts, size, meta = cascade_shapes()
         self.assertEqual(cache_info(ts, meta)[:2], (6144, 6))
