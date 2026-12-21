@@ -118,3 +118,7 @@ Run `python -m gguf_lab.hexengine model.gguf` to inspect a tensor directory with
 For dense candidates, Q8_0 KV estimates count one copy of keys and values across layers at each context. A full read of those bytes per step assumes perfect reuse among query heads. Scratch storage, extra copies, padding and runtime workspaces are separate costs. Passing these checks does not prove the runtime can execute a model.
 
 On the A16, predicted 4096-token payloads of 68 MiB for Llama 3.2 1B and 59.5 MiB for Qwen2.5 1.5B matched the HexEngine allocation logs. The 306 MiB Qwen3 8B estimate still needs hardware confirmation.
+
+### Offline draft compatibility
+
+Run `python -m gguf_lab.tokenizer TARGET.gguf CANDIDATE.gguf ...` with the first shard of each model. The CSV gives 1-based candidate order and SHA-256 digests of the tokenizer metadata only. The reader hashes typed GGUF values in bounded chunks and keeps token order. It compares vocabulary, special-token IDs, chat templates and all tokenizer fields separately. A missing field yields missing. Equal metadata is only one prerequisite for a draft. Confirm architecture, state rollback, model revision and end-to-end acceptance separately.

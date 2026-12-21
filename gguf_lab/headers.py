@@ -43,7 +43,7 @@ def check(ok, message):
         raise ValueError(message)
 
 
-def gguf(f, size, *, directory=None):
+def gguf(f, size, *, directory=None, tokenizer=None):
     limit = min(size, MAX_HEADER)
 
     def read(n):
@@ -89,7 +89,20 @@ def gguf(f, size, *, directory=None):
     meta = {}
     for _ in range(pairs):
         key, kind = string(), number(4)
-        if key == "general.architecture" and kind == 8:
+        if tokenizer is not None and key.startswith("tokenizer."):
+            import hashlib
+            check(key not in tokenizer, "Duplicate tokenizer field")
+            start = f.tell()
+            discard(kind)
+            length = f.tell() - start
+            f.seek(start)
+            digest = hashlib.sha256(kind.to_bytes(4, "little"))
+            while length:
+                chunk = read(min(length, 65536))
+                digest.update(chunk)
+                length -= len(chunk)
+            tokenizer[key] = digest.hexdigest()
+        elif key == "general.architecture" and kind == 8:
             meta[key] = string()
         elif key == "split.tensors.count" and kind in (4, 5):
             meta[key] = number(4)
